@@ -1,98 +1,154 @@
 package com.healthcare.rest.controller;
 
-import com.healthcare.rest.model.*;
-import jakarta.annotation.PostConstruct;
-import org.springframework.http.HttpStatus;
+import com.healthcare.rest.config.AccessGuard;
+import com.healthcare.rest.dto.Dtos.*;
+import com.healthcare.rest.dto.PatientUpdateRequest;
+import com.healthcare.rest.dto.RendezVousRequest;
+import com.healthcare.rest.dto.RendezVousUpdateRequest;
+import com.healthcare.rest.service.PortailPatientService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.net.URI;
+import java.util.List;
 
+/**
+ * API REST du portail patient. Ressources : /creneaux, /rendez-vous, /patients, /patients/{id}/ordonnances.
+ * Les en-têtes X-User-Id / X-User-Role sont ajoutés par l'API Gateway après vérification du JWT.
+ */
 @RestController
-@RequestMapping("/api/rest")
+@RequestMapping(value = "/api/rest", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "Portail patient", description = "Créneaux, rendez-vous, profil et ordonnances")
 public class PatientPortalController {
 
-    private final List<Creneau> creneaux = new ArrayList<>();
-    private final Map<String, RendezVous> rendezVousMap = new ConcurrentHashMap<>();
-    private final Map<String, PatientProfil> patientsMap = new ConcurrentHashMap<>();
-    private final Map<String, List<Ordonnance>> ordonnancesMap = new ConcurrentHashMap<>();
+    private static final String H_ROLE = "X-User-Role";
+    private static final String H_USER = "X-User-Id";
 
-    @PostConstruct
-    public void initData() {
-        creneaux.add(new Creneau("CR-1", "Dr. Ben Ali", "Cardiologie", "2026-11-20T09:00:00", true));
-        creneaux.add(new Creneau("CR-2", "Dr. Trabelsi", "Médecine Générale", "2026-11-20T10:30:00", true));
-        creneaux.add(new Creneau("CR-3", "Unité Urgences SMUR", "Urgences", "IMMEDIAT", true));
+    private final PortailPatientService service;
 
-        patientsMap.put("P001", new PatientProfil(
-                "P001", "Mansouri", "Sami", "+216 22 123 456", "14 Rue de la Liberté, Tunis", "CNAM-987654"
-        ));
-
-        ordonnancesMap.put("P001", List.of(
-                new Ordonnance("ORD-101", "2026-10-12", "Dr. Ben Ali", List.of("Bisoprolol 5mg", "Aspirine 100mg")),
-                new Ordonnance("ORD-102", "2026-11-02", "Dr. Trabelsi", List.of("Paracétamol 1g"))
-        ));
+    public PatientPortalController(PortailPatientService service) {
+        this.service = service;
     }
+
+    // ------------------------------------------------------------------ créneaux
 
     @GetMapping("/creneaux")
-    public List<Creneau> getCreneaux(@RequestParam(required = false) String specialite) {
-        return creneaux.stream()
-                .filter(Creneau::isDisponible)
-                .filter(c -> specialite == null || c.getSpecialite().equalsIgnoreCase(specialite))
-                .toList();
+    @Operation(summary = "Lister les créneaux disponibles", description = "Filtre optionnel par spécialité")
+    public List<CreneauDto> getCreneaux(@RequestParam(required = false) String specialite) {
+        return service.creneauxDisponibles(specialite).stream().map(CreneauDto::from).toList();
     }
+
+    // ------------------------------------------------------------------ rendez-vous
 
     @GetMapping("/rendez-vous")
-    public List<RendezVous> getRendezVous(@RequestParam String patientId) {
-        return rendezVousMap.values().stream()
-                .filter(rdv -> rdv.getPatientId().equals(patientId))
-                .toList();
+    @Operation(summary = "Rendez-vous d'un patient")
+    @ApiResponse(responseCode = "200", description = "Liste (éventuellement vide)")
+    @ApiResponse(responseCode = "403", description = "Un patient ne peut voir que ses rendez-vous")
+    @ApiResponse(responseCode = "404", description = "Patient inconnu")
+    public List<RendezVousDto> getRendezVous(@RequestParam String patientId,
+                                             @Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role,
+                                             @Parameter(hidden = true) @RequestHeader(value = H_USER, required = false) String user) {
+        AccessGuard.verifierProprietaire(patientId, role, user);
+        return service.rendezVousDuPatient(patientId).stream().map(RendezVousDto::from).toList();
     }
 
-    @PostMapping("/rendez-vous")
-    public ResponseEntity<RendezVous> creerRendezVous(@RequestBody RendezVous rdv) {
-        String id = "RDV-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-        rdv.setId(id);
-        rdv.setStatut(rdv.isEstUrgence() ? "URGENCE_CONFIRMEE" : "CONFIRME");
-        rendezVousMap.put(id, rdv);
-        return ResponseEntity.status(HttpStatus.CREATED).body(rdv);
+    @GetMapping("/rendez-vous/{id}")
+    @Operation(summary = "Détail d'un rendez-vous")
+    @ApiResponse(responseCode = "404", description = "Rendez-vous inconnu")
+    public RendezVousDto getRendezVousParId(@PathVariable String id,
+                                            @Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role,
+                                            @Parameter(hidden = true) @RequestHeader(value = H_USER, required = false) String user) {
+        RendezVousDto rdv = RendezVousDto.from(service.rendezVous(id));
+        AccessGuard.verifierProprietaire(rdv.patientId(), role, user);
+        return rdv;
     }
 
-    @PutMapping("/rendez-vous/{id}")
-    public ResponseEntity<RendezVous> modifierRendezVous(@PathVariable String id, @RequestBody RendezVous maj) {
-        RendezVous existant = rendezVousMap.get(id);
-        if (existant == null) {
-            return ResponseEntity.notFound().build();
-        }
-        existant.setMedecin(maj.getMedecin());
-        existant.setDateHeure(maj.getDateHeure());
-        existant.setStatut("MODIFIE");
-        return ResponseEntity.ok(existant);
+    @PostMapping(value = "/rendez-vous", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Réserver un rendez-vous sur un créneau disponible")
+    @ApiResponse(responseCode = "201", description = "Rendez-vous créé (en-tête Location)")
+    @ApiResponse(responseCode = "400", description = "Données invalides")
+    @ApiResponse(responseCode = "404", description = "Patient ou créneau inconnu")
+    @ApiResponse(responseCode = "409", description = "Créneau déjà réservé")
+    public ResponseEntity<RendezVousDto> creerRendezVous(@Valid @RequestBody RendezVousRequest request,
+                                                         @Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role,
+                                                         @Parameter(hidden = true) @RequestHeader(value = H_USER, required = false) String user) {
+        AccessGuard.verifierProprietaire(request.patientId(), role, user);
+        RendezVousDto rdv = RendezVousDto.from(service.reserver(request));
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(rdv.id()).toUri();
+        return ResponseEntity.created(location).body(rdv);
+    }
+
+    @PutMapping(value = "/rendez-vous/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Déplacer un rendez-vous vers un autre créneau")
+    @ApiResponse(responseCode = "200", description = "Rendez-vous modifié (statut MODIFIE)")
+    @ApiResponse(responseCode = "404", description = "Rendez-vous ou créneau inconnu")
+    @ApiResponse(responseCode = "409", description = "Créneau indisponible ou rendez-vous annulé")
+    public RendezVousDto modifierRendezVous(@PathVariable String id, @Valid @RequestBody RendezVousUpdateRequest request,
+                                            @Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role,
+                                            @Parameter(hidden = true) @RequestHeader(value = H_USER, required = false) String user) {
+        AccessGuard.verifierProprietaire(service.rendezVous(id).getPatientId(), role, user);
+        return RendezVousDto.from(service.deplacer(id, request));
     }
 
     @DeleteMapping("/rendez-vous/{id}")
-    public ResponseEntity<Void> annulerRendezVous(@PathVariable String id) {
-        if (rendezVousMap.remove(id) == null) {
-            return ResponseEntity.notFound().build();
-        }
+    @Operation(summary = "Annuler un rendez-vous", description = "Le rendez-vous passe au statut ANNULE et le créneau est libéré")
+    @ApiResponse(responseCode = "204", description = "Annulé")
+    @ApiResponse(responseCode = "404", description = "Rendez-vous inconnu")
+    public ResponseEntity<Void> annulerRendezVous(@PathVariable String id,
+                                                  @Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role,
+                                                  @Parameter(hidden = true) @RequestHeader(value = H_USER, required = false) String user) {
+        AccessGuard.verifierProprietaire(service.rendezVous(id).getPatientId(), role, user);
+        service.annuler(id);
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/patients/{patientId}")
-    public ResponseEntity<PatientProfil> getProfil(@PathVariable String patientId) {
-        PatientProfil profil = patientsMap.get(patientId);
-        return profil != null ? ResponseEntity.ok(profil) : ResponseEntity.notFound().build();
+    // ------------------------------------------------------------------ patients
+
+    @GetMapping("/patients")
+    @Operation(summary = "Lister les patients (médecin / admin)")
+    @ApiResponse(responseCode = "403", description = "Interdit aux patients")
+    public List<PatientDto> getPatients(@Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role) {
+        if ("PATIENT".equals(role)) {
+            throw new com.healthcare.rest.exception.AccesRefuseException("Liste réservée au personnel soignant");
+        }
+        return service.listerPatients().stream().map(PatientDto::from).toList();
     }
 
-    @PutMapping("/patients/{patientId}")
-    public ResponseEntity<PatientProfil> updateProfil(@PathVariable String patientId, @RequestBody PatientProfil maj) {
-        maj.setPatientId(patientId);
-        patientsMap.put(patientId, maj);
-        return ResponseEntity.ok(maj);
+    @GetMapping("/patients/{patientId}")
+    @Operation(summary = "Profil d'un patient")
+    @ApiResponse(responseCode = "404", description = "Patient inconnu")
+    public PatientDto getProfil(@PathVariable String patientId,
+                                @Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role,
+                                @Parameter(hidden = true) @RequestHeader(value = H_USER, required = false) String user) {
+        AccessGuard.verifierProprietaire(patientId, role, user);
+        return PatientDto.from(service.patient(patientId));
+    }
+
+    @PutMapping(value = "/patients/{patientId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Mettre à jour les coordonnées du patient")
+    @ApiResponse(responseCode = "400", description = "Données invalides")
+    @ApiResponse(responseCode = "404", description = "Patient inconnu")
+    public PatientDto updateProfil(@PathVariable String patientId, @Valid @RequestBody PatientUpdateRequest request,
+                                   @Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role,
+                                   @Parameter(hidden = true) @RequestHeader(value = H_USER, required = false) String user) {
+        AccessGuard.verifierProprietaire(patientId, role, user);
+        return PatientDto.from(service.mettreAJourCoordonnees(patientId, request));
     }
 
     @GetMapping("/patients/{patientId}/ordonnances")
-    public List<Ordonnance> getOrdonnances(@PathVariable String patientId) {
-        return ordonnancesMap.getOrDefault(patientId, List.of());
+    @Operation(summary = "Historique des ordonnances / prescriptions")
+    @ApiResponse(responseCode = "404", description = "Patient inconnu")
+    public List<OrdonnanceDto> getOrdonnances(@PathVariable String patientId,
+                                              @Parameter(hidden = true) @RequestHeader(value = H_ROLE, required = false) String role,
+                                              @Parameter(hidden = true) @RequestHeader(value = H_USER, required = false) String user) {
+        AccessGuard.verifierProprietaire(patientId, role, user);
+        return service.ordonnances(patientId).stream().map(OrdonnanceDto::from).toList();
     }
 }

@@ -1,0 +1,87 @@
+# =============================================================================
+# Smart Healthcare - lancement complet :  docker compose up --build -d
+# Client Web : http://localhost:3000   |   API Gateway : http://localhost:8888
+# Capteur IoT (à la demande) :
+#   docker compose run --rm iot-sensor --patient P001 --scenario CRITIQUE --nombre 5
+# =============================================================================
+name: smart-healthcare
+
+x-java-service: &java-service
+  restart: unless-stopped
+  environment: &java-env
+    JAVA_TOOL_OPTIONS: "-Xms64m -Xmx384m"
+
+services:
+  soap-insurance-service:
+    <<: *java-service
+    build: { context: ., dockerfile: soap-insurance-service/Dockerfile }
+    ports: ["8081:8081"]
+
+  rest-patient-service:
+    <<: *java-service
+    build: { context: ., dockerfile: rest-patient-service/Dockerfile }
+    ports: ["8082:8082"]
+
+  telemetry-grpc-service:
+    <<: *java-service
+    build: { context: ., dockerfile: telemetry-grpc-service/Dockerfile }
+    ports: ["8085:8085", "9090:9090"]
+
+  graphql-dashboard-service:
+    <<: *java-service
+    build: { context: ., dockerfile: graphql-dashboard-service/Dockerfile }
+    ports: ["8083:8083"]
+    environment:
+      <<: *java-env
+      REST_URL: http://rest-patient-service:8082
+      SOAP_URL: http://soap-insurance-service:8081/ws
+      TELEMETRY_GRPC_HOST: telemetry-grpc-service
+      TELEMETRY_GRPC_PORT: "9090"
+    depends_on: [rest-patient-service, soap-insurance-service, telemetry-grpc-service]
+
+  orchestrator-service:
+    <<: *java-service
+    build: { context: ., dockerfile: orchestrator-service/Dockerfile }
+    ports: ["8084:8084"]
+    environment:
+      <<: *java-env
+      SOAP_URL: http://soap-insurance-service:8081/ws
+      REST_URL: http://rest-patient-service:8082
+      GRAPHQL_URL: http://graphql-dashboard-service:8083/graphql
+      TELEMETRY_GRPC_HOST: telemetry-grpc-service
+      TELEMETRY_GRPC_PORT: "9090"
+      TELEMETRY_HTTP_URL: http://telemetry-grpc-service:8085
+    depends_on: [soap-insurance-service, rest-patient-service, graphql-dashboard-service, telemetry-grpc-service]
+
+  api-gateway:
+    <<: *java-service
+    build: { context: ., dockerfile: api-gateway/Dockerfile }
+    ports: ["8888:8888"]
+    environment:
+      <<: *java-env
+      REST_URI: http://rest-patient-service:8082
+      SOAP_URI: http://soap-insurance-service:8081
+      GRAPHQL_URI: http://graphql-dashboard-service:8083
+      ORCHESTRATOR_URI: http://orchestrator-service:8084
+      TELEMETRY_URI: http://telemetry-grpc-service:8085
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+    depends_on: [rest-patient-service, soap-insurance-service, graphql-dashboard-service, orchestrator-service, telemetry-grpc-service]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8888
+    ports: ["3000:3000"]
+    depends_on: [api-gateway]
+    restart: unless-stopped
+
+  # Capteur IoT virtuel : n'est pas démarré par "up" (profil), on le lance avec "docker compose run"
+  iot-sensor:
+    build: { context: ., dockerfile: iot-sensor-simulator/Dockerfile }
+    profiles: ["simulation"]
+    environment:
+      GRPC_HOST: telemetry-grpc-service
+      GRPC_PORT: "9090"
+    depends_on: [telemetry-grpc-service]

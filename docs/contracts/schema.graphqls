@@ -1,66 +1,150 @@
+"""
+Tableau de bord médical (Smart Healthcare).
+Ce service CONSOLIDE en une seule requête des données venant de 4 sources :
+  - REST  (portail patient)  : identité, traitements en cours
+  - SOAP  (CNAM / legacy)    : couverture, historique de soins certifié
+  - gRPC  (télémétrie)       : dernières constantes, alertes récentes
+  - local (ce service)       : dossier médical de suivi, fiches d'intervention d'urgence
+Les champs dont la source est indisponible valent null et une erreur explicite est ajoutée
+dans "errors" (réponse PARTIELLE plutôt qu'un échec complet).
+Toutes les données sont fictives.
+"""
 type Query {
-    # Extraction d'un dossier patient
+    "Dossier consolidé d'un patient (profil, constantes, alertes, traitement, couverture, interventions)"
     patientDashboard(patientId: ID!): PatientDossier
 
-    # Filtrage des patients
-    filtrerPatients(
-        serviceHospitalier: String
-        pathologie: String
-        niveauRisque: String
-    ): [PatientDossier]
+    "Filtrage dynamique des patients suivis (tous les critères sont optionnels et cumulables)"
+    filtrerPatients(serviceHospitalier: String, pathologie: String, niveauRisque: NiveauRisque): [PatientDossier!]!
 
-    # Agrégation à la demande de l'historique de soins
-    historiqueSoinsPatient(patientId: ID!): [ActeSoin]
+    "Historique de soins certifié (feuilles de soins du système CNAM, via SOAP), agrégé à la demande"
+    historiqueSoinsPatient(patientId: ID!): [ActeSoin!]!
+
+    "Fiches d'intervention d'urgence publiées par l'orchestrateur (les plus récentes d'abord)"
+    interventionsUrgence(patientId: ID, statutAdministratif: StatutAdministratif): [FicheInterventionUrgence!]!
+
+    "Indicateurs médicaux et hospitaliers du tableau de bord"
+    indicateurs: Indicateurs!
 }
 
 type Mutation {
-    # Publier la fiche d'intervention d'urgence par l'orchestrateur
-    enregistrerInterventionUrgence(input: InterventionUrgenceInput!): FicheInterventionUrgence
+    "Publiée par l'orchestrateur à la fin du workflow d'urgence"
+    enregistrerInterventionUrgence(input: InterventionUrgenceInput!): FicheInterventionUrgence!
+
+    "Le médecin ajuste le niveau de risque d'un patient"
+    mettreAJourNiveauRisque(patientId: ID!, niveauRisque: NiveauRisque!): PatientDossier!
 }
+
+enum NiveauRisque { FAIBLE MODERE ELEVE CRITIQUE }
+
+enum Priorite { BASSE MOYENNE HAUTE CRITIQUE }
+
+"Statut administratif (assurance). INCONNU = service SOAP indisponible au moment de l'urgence."
+enum StatutAdministratif { COUVERT NON_COUVERT INCONNU }
+
+enum StatutPriseEnCharge { AMBULANCE_ENVOYEE CONSULTATION_PLANIFIEE A_DECLENCHER_MANUELLEMENT }
 
 type PatientDossier {
     patientId: ID!
-    nomComplet: String!
+    "Source REST (null si le portail patient est indisponible)"
+    nomComplet: String
     serviceHospitalier: String!
     pathologie: String!
-    niveauRisque: String!
+    niveauRisque: NiveauRisque!
+    medecinReferent: String!
+    "Source gRPC (null si aucune mesure reçue ou télémétrie indisponible)"
     dernieresConstantes: ConstantesVitales
-    alertesRecentes: [AlerteMedicale]
-    traitementEnCours: [String]
+    "Source gRPC"
+    alertesRecentes(limite: Int = 5): [AlerteMedicale!]
+    "Source REST : médicaments des ordonnances actives"
+    traitementEnCours: [String!]
+    "Source SOAP"
+    couverture: Couverture
+    "Source locale"
+    interventions: [FicheInterventionUrgence!]!
 }
 
 type ConstantesVitales {
-    frequenceCardiaque: Int
-    saturationOxygene: Int
-    horodatage: String
+    frequenceCardiaque: Int!
+    saturationOxygene: Int!
+    temperature: Float!
+    tensionSystolique: Int!
+    frequenceRespiratoire: Int!
+    chuteDetectee: Boolean!
+    "ISO-8601"
+    horodatage: String!
 }
 
 type AlerteMedicale {
     id: ID!
-    typeAlerte: String!
-    gravite: String!
+    types: [String!]!
+    priorite: Priorite!
+    scoreRisque: Int!
+    description: String!
     horodatage: String!
+}
+
+type Couverture {
+    statut: StatutAdministratif!
+    regime: String
+    codeVignetteCNAM: String
+    dateFinValidite: String
+    groupeSanguin: String
+    allergies: [String!]!
 }
 
 type ActeSoin {
     id: ID!
     date: String!
     description: String!
-    praticien: String!
+    lettreCleActe: String!
+    montant: Float!
+    partRemboursee: Float!
 }
 
 type FicheInterventionUrgence {
     id: ID!
     patientId: ID!
+    alerteId: String
     typeAlerte: String!
-    assuranceValidee: Boolean!
-    rendezVousUrgenceId: String!
-    statutPriseEnCharge: String!
+    priorite: Priorite!
+    scoreRisque: Int
+    statutAdministratif: StatutAdministratif!
+    tauxRemboursement: Int
+    "null si le service REST était indisponible (intervention à déclencher manuellement)"
+    interventionId: String
+    rendezVousUrgenceId: String
+    statutPriseEnCharge: StatutPriseEnCharge!
+    workflowId: String
+    horodatage: String!
+    "Relation vers le dossier consolidé du patient"
+    patient: PatientDossier
 }
 
 input InterventionUrgenceInput {
     patientId: ID!
+    alerteId: String
     typeAlerte: String!
-    assuranceValidee: Boolean!
-    rendezVousUrgenceId: String!
+    priorite: Priorite!
+    scoreRisque: Int
+    statutAdministratif: StatutAdministratif!
+    tauxRemboursement: Int
+    interventionId: String
+    rendezVousUrgenceId: String
+    statutPriseEnCharge: StatutPriseEnCharge!
+    workflowId: String
+}
+
+type Indicateurs {
+    patientsSuivis: Int!
+    patientsParNiveauRisque: [CompteurNiveau!]!
+    interventionsTotal: Int!
+    interventionsAmbulance: Int!
+    interventionsNonCouvertes: Int!
+    "Source gRPC (null si télémétrie indisponible)"
+    alertesCritiquesRecentes: Int
+}
+
+type CompteurNiveau {
+    niveau: NiveauRisque!
+    nombre: Int!
 }

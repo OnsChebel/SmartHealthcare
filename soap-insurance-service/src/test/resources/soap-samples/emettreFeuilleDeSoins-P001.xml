@@ -1,0 +1,6 @@
+<ins:emettreFeuilleDeSoinsRequest xmlns:ins="http://healthcare.com/soap/insurance">
+    <ins:patientId>P001</ins:patientId>
+    <ins:codeVignetteCNAM>CNAM-1001-2026</ins:codeVignetteCNAM>
+    <ins:lettreCleActe>CS</ins:lettreCleActe>
+    <ins:montantTotal>50.000</ins:montantTotal>
+</ins:emettreFeuilleDeSoinsRequest>

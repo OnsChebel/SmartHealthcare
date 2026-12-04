@@ -1,0 +1,5 @@
+<ins:verifierDroitsCNAMRequest xmlns:ins="http://healthcare.com/soap/insurance">
+    <ins:patientId>P001</ins:patientId>
+    <ins:codeVignetteCNAM>CNAM-1001-2026</ins:codeVignetteCNAM>
+    <ins:lettreCleActe>C</ins:lettreCleActe>
+</ins:verifierDroitsCNAMRequest>

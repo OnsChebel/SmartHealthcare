@@ -11,8 +11,8 @@
 	<groupId>com.healthcare</groupId>
 	<artifactId>soap-insurance-service</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
+	<name>soap-insurance-service</name>
+	<description>Service SOAP : dossier patient, droits CNAM, feuilles de soins</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -44,6 +44,19 @@
 		<dependency>
 			<groupId>wsdl4j</groupId>
 			<artifactId>wsdl4j</artifactId>
+		</dependency>
+
+		<!-- Health check (/actuator/health) utilisé par Docker et l'orchestrateur -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+
+		<!-- MockWebServiceClient pour les tests d'intégration SOAP -->
+		<dependency>
+			<groupId>org.springframework.ws</groupId>
+			<artifactId>spring-ws-test</artifactId>
+			<scope>test</scope>
 		</dependency>
 	</dependencies>
 

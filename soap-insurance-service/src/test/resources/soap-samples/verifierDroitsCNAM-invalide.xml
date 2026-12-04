@@ -1,0 +1,5 @@
+<ins:verifierDroitsCNAMRequest xmlns:ins="http://healthcare.com/soap/insurance">
+    <ins:patientId>PATIENT-1</ins:patientId>
+    <ins:codeVignetteCNAM>XYZ</ins:codeVignetteCNAM>
+    <ins:lettreCleActe>C</ins:lettreCleActe>
+</ins:verifierDroitsCNAMRequest>
