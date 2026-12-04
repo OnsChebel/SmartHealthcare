@@ -1,221 +1,403 @@
 openapi: 3.1.0
 info:
-  title: OpenAPI definition
-  version: v0
+  title: Smart Healthcare - Portail Patient (REST)
+  version: 1.0.0
+  description: |
+    Service REST du portail patient : créneaux, rendez-vous (CRUD), profil, ordonnances et interventions d'urgence.
+    - Version vivante générée par springdoc : http://localhost:8082/v3/api-docs (Swagger UI : /swagger-ui.html)
+    - Via la gateway, un JWT est obligatoire : `Authorization: Bearer <token>` (obtenu sur POST /auth/login).
+    - Erreurs au format RFC 9457 (`application/problem+json`).
+    - Dates au format ISO-8601 (`2026-12-05T09:00:00`). Identifiants patients : `P001`…`P999`.
+    - Données entièrement fictives.
+  contact:
+    name: Projet SOC 3ING GINF
 servers:
-- url: http://localhost:8088
-  description: Generated server url
+  - url: http://localhost:8888
+    description: Via l'API Gateway (JWT requis)
+  - url: http://localhost:8082
+    description: Accès direct au service
+tags:
+  - name: Portail patient
+    description: Créneaux, rendez-vous, profil et ordonnances
+  - name: Interventions d'urgence
+    description: Déclenchées par l'orchestrateur (rôles MEDECIN / ADMIN via la gateway)
+security:
+  - bearerAuth: []
+
 paths:
-  /api/rest/rendez-vous/{id}:
-    put:
-      tags:
-      - patient-portal-controller
-      operationId: modifierRendezVous
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RendezVous"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/RendezVous"
-    delete:
-      tags:
-      - patient-portal-controller
-      operationId: annulerRendezVous
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-  /api/rest/patients/{patientId}:
-    get:
-      tags:
-      - patient-portal-controller
-      operationId: getProfil
-      parameters:
-      - name: patientId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PatientProfil"
-    put:
-      tags:
-      - patient-portal-controller
-      operationId: updateProfil
-      parameters:
-      - name: patientId
-        in: path
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PatientProfil"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/PatientProfil"
-  /api/rest/rendez-vous:
-    get:
-      tags:
-      - patient-portal-controller
-      operationId: getRendezVous
-      parameters:
-      - name: patientId
-        in: query
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/RendezVous"
-    post:
-      tags:
-      - patient-portal-controller
-      operationId: creerRendezVous
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RendezVous"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/RendezVous"
-  /api/rest/patients/{patientId}/ordonnances:
-    get:
-      tags:
-      - patient-portal-controller
-      operationId: getOrdonnances
-      parameters:
-      - name: patientId
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Ordonnance"
   /api/rest/creneaux:
     get:
-      tags:
-      - patient-portal-controller
+      tags: [Portail patient]
       operationId: getCreneaux
+      summary: Lister les créneaux disponibles
       parameters:
-      - name: specialite
-        in: query
-        required: false
-        schema:
-          type: string
+        - name: specialite
+          in: query
+          required: false
+          schema: { type: string, examples: [Cardiologie] }
       responses:
         "200":
-          description: OK
+          description: Créneaux disponibles triés par date
           content:
-            '*/*':
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Creneau"
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Creneau" } }
+              example:
+                - { id: CR-1, medecin: Dr. Ben Ali, specialite: Cardiologie, dateHeure: "2026-12-05T09:00:00", disponible: true }
+        "401": { $ref: "#/components/responses/NonAuthentifie" }
+
+  /api/rest/rendez-vous:
+    get:
+      tags: [Portail patient]
+      operationId: getRendezVous
+      summary: Rendez-vous d'un patient
+      parameters:
+        - $ref: "#/components/parameters/PatientIdQuery"
+      responses:
+        "200":
+          description: Liste (éventuellement vide)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/RendezVous" } }
+        "400": { $ref: "#/components/responses/RequeteInvalide" }
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+    post:
+      tags: [Portail patient]
+      operationId: creerRendezVous
+      summary: Réserver un rendez-vous sur un créneau disponible
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RendezVousRequest" }
+            example: { patientId: P001, creneauId: CR-3, motif: Contrôle tension }
+      responses:
+        "201":
+          description: Rendez-vous créé
+          headers:
+            Location:
+              description: URL du rendez-vous créé
+              schema: { type: string, format: uri }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RendezVous" }
+              example:
+                id: RDV-4F2A9C
+                patientId: P001
+                creneauId: CR-3
+                medecin: Dr. Ben Ali
+                specialite: Cardiologie
+                dateHeure: "2026-12-05T14:00:00"
+                motif: Contrôle tension
+                estUrgence: false
+                statut: CONFIRME
+                dateCreation: "2026-12-04T15:10:42"
+        "400": { $ref: "#/components/responses/RequeteInvalide" }
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+        "409": { $ref: "#/components/responses/Conflit" }
+
+  /api/rest/rendez-vous/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, examples: [RDV-4F2A9C] } }
+    get:
+      tags: [Portail patient]
+      operationId: getRendezVousParId
+      summary: Détail d'un rendez-vous
+      responses:
+        "200":
+          description: Rendez-vous
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RendezVous" }
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+    put:
+      tags: [Portail patient]
+      operationId: modifierRendezVous
+      summary: Déplacer un rendez-vous vers un autre créneau
+      description: L'ancien créneau est libéré, le statut devient MODIFIE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RendezVousUpdateRequest" }
+            example: { creneauId: CR-7 }
+      responses:
+        "200":
+          description: Rendez-vous modifié
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RendezVous" }
+        "400": { $ref: "#/components/responses/RequeteInvalide" }
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+        "409": { $ref: "#/components/responses/Conflit" }
+    delete:
+      tags: [Portail patient]
+      operationId: annulerRendezVous
+      summary: Annuler un rendez-vous
+      description: Le rendez-vous est conservé avec le statut ANNULE (traçabilité) et le créneau est libéré. Opération idempotente.
+      responses:
+        "204": { description: Annulé }
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+
+  /api/rest/patients:
+    get:
+      tags: [Portail patient]
+      operationId: getPatients
+      summary: Lister les patients (personnel soignant uniquement)
+      responses:
+        "200":
+          description: Patients
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Patient" } }
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+
+  /api/rest/patients/{patientId}:
+    parameters:
+      - $ref: "#/components/parameters/PatientIdPath"
+    get:
+      tags: [Portail patient]
+      operationId: getProfil
+      summary: Profil d'un patient
+      responses:
+        "200":
+          description: Profil
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+              example:
+                patientId: P001
+                nom: Mansouri
+                prenom: Sami
+                telephone: "+216 22 123 456"
+                email: sami.mansouri@example.tn
+                adresse: 14 Rue de la Liberté, Tunis
+                codeVignetteCNAM: CNAM-1001-2026
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+    put:
+      tags: [Portail patient]
+      operationId: updateProfil
+      summary: Mettre à jour les coordonnées du patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientUpdateRequest" }
+            example: { telephone: "+216 22 999 000", email: sami@example.tn, adresse: "5 Rue de Rome, Tunis" }
+      responses:
+        "200":
+          description: Profil mis à jour
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        "400": { $ref: "#/components/responses/RequeteInvalide" }
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+
+  /api/rest/patients/{patientId}/ordonnances:
+    parameters:
+      - $ref: "#/components/parameters/PatientIdPath"
+    get:
+      tags: [Portail patient]
+      operationId: getOrdonnances
+      summary: Historique des ordonnances / prescriptions
+      responses:
+        "200":
+          description: Ordonnances (les plus récentes d'abord)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Ordonnance" } }
+        "403": { $ref: "#/components/responses/AccesRefuse" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+
+  /api/rest/interventions:
+    get:
+      tags: [Interventions d'urgence]
+      operationId: listerInterventions
+      summary: Lister les interventions
+      parameters:
+        - { name: patientId, in: query, required: false, schema: { $ref: "#/components/schemas/PatientId" } }
+      responses:
+        "200":
+          description: Interventions (les plus récentes d'abord)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Intervention" } }
+        "401": { $ref: "#/components/responses/NonAuthentifie" }
+    post:
+      tags: [Interventions d'urgence]
+      operationId: declencherIntervention
+      summary: Déclencher une intervention d'urgence
+      description: CRITIQUE → AMBULANCE (SMUR) ; sinon CONSULTATION_URGENCE. Crée aussi un rendez-vous d'urgence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterventionRequest" }
+            example: { patientId: P001, priorite: CRITIQUE, motif: Tachycardie 150 bpm, alerteId: ALT-9C1E22AB }
+      responses:
+        "201":
+          description: Intervention créée
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Intervention" }
+        "400": { $ref: "#/components/responses/RequeteInvalide" }
+        "404": { $ref: "#/components/responses/Introuvable" }
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PatientIdPath:
+      name: patientId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/PatientId" }
+    PatientIdQuery:
+      name: patientId
+      in: query
+      required: true
+      schema: { $ref: "#/components/schemas/PatientId" }
+
+  responses:
+    RequeteInvalide:
+      description: Données invalides (validation)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Probleme" }
+          example: { type: about:blank, title: Bad Request, status: 400, detail: Invalid request content., instance: /api/rest/rendez-vous }
+    NonAuthentifie:
+      description: JWT absent, expiré ou invalide (renvoyé par la gateway)
+    AccesRefuse:
+      description: Rôle insuffisant, ou patient accédant aux données d'un autre patient
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Probleme" }
+          example: { title: Accès refusé, status: 403, detail: Un patient ne peut consulter que son propre dossier }
+    Introuvable:
+      description: Ressource inconnue
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Probleme" }
+          example: { title: Ressource introuvable, status: 404, detail: "Patient introuvable : P999" }
+    Conflit:
+      description: Conflit d'état (créneau déjà réservé, rendez-vous annulé...)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Probleme" }
+          example: { title: Conflit, status: 409, detail: Le créneau CR-3 n'est plus disponible }
+
   schemas:
+    DateHeureLocale:
+      type: string
+      description: Date-heure locale ISO-8601 SANS fuseau (heure de Tunis), sérialisation de java.time.LocalDateTime
+      pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$"
+      examples: ["2026-12-05T09:00:00"]
+    PatientId:
+      type: string
+      pattern: "^P\\d{3}$"
+      examples: [P001]
+    Probleme:
+      type: object
+      description: RFC 9457 Problem Details
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+    Creneau:
+      type: object
+      required: [id, medecin, specialite, dateHeure, disponible]
+      properties:
+        id: { type: string }
+        medecin: { type: string }
+        specialite: { type: string }
+        dateHeure: { $ref: "#/components/schemas/DateHeureLocale" }
+        disponible: { type: boolean }
+    StatutRendezVous:
+      type: string
+      enum: [CONFIRME, MODIFIE, ANNULE, URGENCE_CONFIRMEE]
     RendezVous:
       type: object
+      required: [id, patientId, medecin, specialite, dateHeure, estUrgence, statut]
       properties:
-        id:
-          type: string
-        patientId:
-          type: string
-        medecin:
-          type: string
-        dateHeure:
-          type: string
-        estUrgence:
-          type: boolean
-        statut:
-          type: string
-    PatientProfil:
+        id: { type: string }
+        patientId: { $ref: "#/components/schemas/PatientId" }
+        creneauId: { type: [string, "null"], description: null pour un rendez-vous d'urgence }
+        medecin: { type: string }
+        specialite: { type: string }
+        dateHeure: { $ref: "#/components/schemas/DateHeureLocale" }
+        motif: { type: [string, "null"] }
+        estUrgence: { type: boolean }
+        statut: { $ref: "#/components/schemas/StatutRendezVous" }
+        dateCreation: { $ref: "#/components/schemas/DateHeureLocale" }
+    RendezVousRequest:
       type: object
+      required: [patientId, creneauId]
       properties:
-        patientId:
-          type: string
-        nom:
-          type: string
-        prenom:
-          type: string
-        telephone:
-          type: string
-        adresse:
-          type: string
-        codeVignetteCNAM:
-          type: string
+        patientId: { $ref: "#/components/schemas/PatientId" }
+        creneauId: { type: string, minLength: 1 }
+        motif: { type: string, maxLength: 200 }
+    RendezVousUpdateRequest:
+      type: object
+      required: [creneauId]
+      properties:
+        creneauId: { type: string, minLength: 1 }
+        motif: { type: string, maxLength: 200 }
+    Patient:
+      type: object
+      required: [patientId, nom, prenom]
+      properties:
+        patientId: { $ref: "#/components/schemas/PatientId" }
+        nom: { type: string }
+        prenom: { type: string }
+        telephone: { type: string }
+        email: { type: [string, "null"], format: email }
+        adresse: { type: string }
+        codeVignetteCNAM: { type: string, pattern: "^CNAM-\\d{4}-\\d{4}$" }
+    PatientUpdateRequest:
+      type: object
+      required: [telephone, adresse]
+      properties:
+        telephone: { type: string, pattern: "^\\+?[0-9 ]{8,20}$" }
+        email: { type: string, format: email }
+        adresse: { type: string, minLength: 1, maxLength: 200 }
     Ordonnance:
       type: object
       properties:
-        id:
-          type: string
-        dateEmission:
-          type: string
-        medecinPrescripteur:
-          type: string
-        medicaments:
-          type: array
-          items:
-            type: string
-    Creneau:
+        id: { type: string }
+        patientId: { $ref: "#/components/schemas/PatientId" }
+        dateEmission: { type: string, format: date }
+        medecinPrescripteur: { type: string }
+        active: { type: boolean }
+        medicaments: { type: array, items: { type: string } }
+    InterventionRequest:
+      type: object
+      required: [patientId, priorite, motif]
+      properties:
+        patientId: { $ref: "#/components/schemas/PatientId" }
+        priorite: { type: string, enum: [CRITIQUE, HAUTE, MOYENNE, BASSE] }
+        motif: { type: string, maxLength: 300 }
+        alerteId: { type: string }
+    Intervention:
       type: object
       properties:
-        id:
-          type: string
-        medecin:
-          type: string
-        specialite:
-          type: string
-        dateHeure:
-          type: string
-        disponible:
-          type: boolean
+        id: { type: string, examples: [INT-7B21C0] }
+        patientId: { $ref: "#/components/schemas/PatientId" }
+        alerteId: { type: [string, "null"] }
+        type: { type: string, enum: [AMBULANCE, CONSULTATION_URGENCE] }
+        priorite: { type: string, enum: [CRITIQUE, HAUTE, MOYENNE, BASSE] }
+        motif: { type: string }
+        statut: { type: string, enum: [AMBULANCE_ENVOYEE, CONSULTATION_PLANIFIEE] }
+        rendezVousId: { type: string }
+        dateCreation: { $ref: "#/components/schemas/DateHeureLocale" }

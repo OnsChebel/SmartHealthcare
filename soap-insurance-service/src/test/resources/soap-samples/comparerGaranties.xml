@@ -1,0 +1,5 @@
+<ins:comparerGarantiesRequest xmlns:ins="http://healthcare.com/soap/insurance">
+    <ins:regimeA>FILIERE_PRIVEE</ins:regimeA>
+    <ins:regimeB>FILIERE_PUBLIQUE</ins:regimeB>
+    <ins:lettreCleActe>CS</ins:lettreCleActe>
+</ins:comparerGarantiesRequest>

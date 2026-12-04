@@ -1,0 +1,54 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # REST : portail patient (+ contrat OpenAPI et Swagger UI)
+            - id: rest-portail-patient
+              uri: ${REST_URI:http://localhost:8082}
+              predicates:
+                - Path=/api/rest/**,/v3/api-docs/**,/swagger-ui/**,/swagger-ui.html
+            # SOAP : dossier patient & assurance (WSDL public, appels réservés à l'ADMIN)
+            - id: soap-assurance
+              uri: ${SOAP_URI:http://localhost:8081}
+              predicates:
+                - Path=/ws/**
+            # GraphQL : tableau de bord médical (+ GraphiQL)
+            - id: graphql-tableau-de-bord
+              uri: ${GRAPHQL_URI:http://localhost:8083}
+              predicates:
+                - Path=/graphql/**,/graphql,/graphiql/**,/graphiql
+            # Orchestrateur : historique des workflows, santé, alerte manuelle
+            - id: orchestrateur
+              uri: ${ORCHESTRATOR_URI:http://localhost:8084}
+              predicates:
+                - Path=/api/orchestrateur/**
+            # Télémétrie : façade HTTP du service gRPC (le navigateur ne parle pas gRPC)
+            - id: telemetrie
+              uri: ${TELEMETRY_URI:http://localhost:8085}
+              predicates:
+                - Path=/api/telemetrie/**
+
+securite:
+  jwt:
+    # Clé HMAC-SHA256 (>= 32 caractères). A changer via la variable JWT_SECRET hors démo.
+    secret: ${JWT_SECRET:smart-healthcare-demo-secret-key-change-me-2026!!}
+    duree-minutes: 120
+  cors:
+    origines: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.healthcare: INFO

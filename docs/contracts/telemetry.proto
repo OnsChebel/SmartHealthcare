@@ -1,0 +1,102 @@
+// =============================================================================
+// Contrat gRPC du service "Télémétrie médicale & Alertes temps réel".
+// SOURCE DE VERITE : le fournisseur (telemetry-grpc-service) ET les consommateurs
+// (iot-sensor-simulator, orchestrator-service, graphql-dashboard-service)
+// génèrent leurs stubs Java à partir de CE fichier (protoc via Maven).
+// Données biométriques simulées : ce n'est pas un dispositif médical.
+// =============================================================================
+syntax = "proto3";
+
+package healthcare.telemetry;
+
+import "google/protobuf/timestamp.proto";
+
+option java_package = "com.healthcare.telemetry.grpc";
+option java_multiple_files = true;
+option java_outer_classname = "TelemetryProto";
+
+// ------------------------------------------------------------------ service
+
+service TelemetryService {
+  // 1) Streaming BIDIRECTIONNEL : le capteur IoT envoie un flux continu de mesures ;
+  //    la centrale répond à chaque mesure par un accusé (valide/invalide + alerte éventuelle).
+  rpc StreamVitals (stream VitalSignReading) returns (stream TelemetryAck);
+
+  // 2) Streaming SERVEUR : l'orchestrateur s'abonne et reçoit les alertes en temps réel.
+  rpc SubscribeAlerts (AlertSubscription) returns (stream MedicalAlert);
+
+  // 3) UNARY : dernières constantes connues d'un patient (utilisé par le tableau de bord GraphQL).
+  rpc GetLatestVitals (PatientRequest) returns (VitalSignReading);
+
+  // 4) UNARY : alertes récentes d'un patient (utilisé par le tableau de bord GraphQL).
+  rpc GetRecentAlerts (PatientRequest) returns (AlertList);
+}
+
+// ------------------------------------------------------------------ énumérations
+
+enum Priorite {
+  PRIORITE_INCONNUE = 0;   // valeur par défaut obligatoire en proto3
+  BASSE = 1;
+  MOYENNE = 2;
+  HAUTE = 3;
+  CRITIQUE = 4;
+}
+
+enum TypeAlerte {
+  TYPE_ALERTE_INCONNU = 0;
+  TACHYCARDIE = 1;
+  BRADYCARDIE = 2;
+  DESATURATION = 3;
+  HYPERTHERMIE = 4;
+  HYPOTENSION = 5;
+  HYPERTENSION = 6;
+  DETRESSE_RESPIRATOIRE = 7;
+  CHUTE = 8;
+}
+
+// ------------------------------------------------------------------ messages
+
+message VitalSignReading {
+  string patient_id = 1;                    // ex : P001 (identifiant commun à tous les services)
+  string capteur_id = 2;                    // ex : CARDIO-P001
+  int32 frequence_cardiaque = 3;            // battements / minute
+  int32 saturation_oxygene = 4;             // SpO2 en %
+  double temperature = 5;                   // °C
+  int32 tension_systolique = 6;             // mmHg
+  int32 frequence_respiratoire = 7;         // respirations / minute
+  bool chute_detectee = 8;
+  google.protobuf.Timestamp horodatage = 9;
+}
+
+message TelemetryAck {
+  string patient_id = 1;
+  bool valide = 2;                          // false = mesure rejetée (le flux continue)
+  repeated string erreurs = 3;              // raisons du rejet
+  bool alerte_generee = 4;
+  MedicalAlert alerte = 5;                  // renseigné si alerte_generee = true
+}
+
+message MedicalAlert {
+  string alerte_id = 1;
+  string patient_id = 2;
+  repeated TypeAlerte types = 3;
+  Priorite priorite = 4;
+  int32 score_risque = 5;                   // score de gravité 0..20 (inspiré de NEWS2, simplifié)
+  string description = 6;
+  VitalSignReading mesure = 7;
+  google.protobuf.Timestamp horodatage = 8;
+}
+
+message AlertSubscription {
+  string abonne = 1;                        // nom du consommateur (ex : orchestrator-service)
+  Priorite priorite_minimale = 2;           // ne recevoir que les alertes >= cette priorité
+}
+
+message PatientRequest {
+  string patient_id = 1;
+  int32 limite = 2;                         // nombre max d'éléments (GetRecentAlerts)
+}
+
+message AlertList {
+  repeated MedicalAlert alertes = 1;
+}

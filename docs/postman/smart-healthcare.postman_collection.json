@@ -1,0 +1,1346 @@
+{
+  "info": {
+    "name": "Smart Healthcare - tests via API Gateway",
+    "description": "Exécuter dans l'ordre (Runner Postman ou : npx newman run smart-healthcare.postman_collection.json). Prérequis : docker compose up -d.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8888"
+    },
+    {
+      "key": "tokenPatient",
+      "value": ""
+    },
+    {
+      "key": "tokenMedecin",
+      "value": ""
+    },
+    {
+      "key": "tokenAdmin",
+      "value": ""
+    },
+    {
+      "key": "rdvId",
+      "value": ""
+    },
+    {
+      "key": "creneauId",
+      "value": ""
+    },
+    {
+      "key": "creneauId2",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 - Authentification",
+      "item": [
+        {
+          "name": "Login patient (sami)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"tokenPatient\", j.token);",
+                  "pm.test(\"JWT reçu\", () => pm.expect(j.token.split(\".\").length).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/auth/login",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"sami\",\n  \"password\": \"patient123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login médecin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"tokenMedecin\", j.token);",
+                  "pm.test(\"JWT reçu\", () => pm.expect(j.token.split(\".\").length).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/auth/login",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"dr.benali\",\n  \"password\": \"medecin123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"tokenAdmin\", j.token);",
+                  "pm.test(\"JWT reçu\", () => pm.expect(j.token.split(\".\").length).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/auth/login",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login refusé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/auth/login",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"faux\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 - REST : SC-01 prise de rendez-vous",
+      "item": [
+        {
+          "name": "Créneaux Cardiologie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json();",
+                  "pm.test(\"au moins 2 créneaux\", () => pm.expect(c.length).to.be.at.least(2));",
+                  "pm.collectionVariables.set(\"creneauId\", c[0].id); pm.collectionVariables.set(\"creneauId2\", c[1].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/creneaux?specialite=Cardiologie",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "creneaux"
+              ],
+              "query": [
+                {
+                  "key": "specialite",
+                  "value": "Cardiologie"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Réserver (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Location présent\", () => pm.response.to.have.header(\"Location\"));",
+                  "pm.test(\"statut CONFIRME\", () => pm.expect(pm.response.json().statut).to.eql(\"CONFIRME\"));",
+                  "pm.collectionVariables.set(\"rdvId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/rendez-vous",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "rendez-vous"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"P001\",\n  \"creneauId\": \"{{creneauId}}\",\n  \"motif\": \"Contrôle\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Double réservation (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/rendez-vous",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "rendez-vous"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"P001\",\n  \"creneauId\": \"{{creneauId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Déplacer (PUT 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"statut MODIFIE\", () => pm.expect(pm.response.json().statut).to.eql(\"MODIFIE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/rendez-vous/{{rdvId}}",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "rendez-vous",
+                "{{rdvId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"creneauId\": \"{{creneauId2}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mes rendez-vous",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/rendez-vous?patientId=P001",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "rendez-vous"
+              ],
+              "query": [
+                {
+                  "key": "patientId",
+                  "value": "P001"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ordonnances",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/patients/P001/ordonnances",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "patients",
+                "P001",
+                "ordonnances"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Données invalides (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/rendez-vous",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "rendez-vous"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"patient-1\",\n  \"creneauId\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Annuler (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/rendez-vous/{{rdvId}}",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "rendez-vous",
+                "{{rdvId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 - Sécurité",
+      "item": [
+        {
+          "name": "Sans jeton (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/api/rest/creneaux",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "creneaux"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Patient → dossier d'un autre patient (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/patients/P002",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "patients",
+                "P002"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Patient → GraphQL (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/graphql",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"{ indicateurs { patientsSuivis } }\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Usurpation X-User-Role ignorée (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Role",
+                "value": "ADMIN"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "P002"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPatient}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/rest/patients/P002",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "rest",
+                "patients",
+                "P002"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Médecin → SOAP (403, réservé ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/ws",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "ws"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:ins=\"http://healthcare.com/soap/insurance\">\n   <soapenv:Header/>\n   <soapenv:Body>\n<ins:consulterHistoriqueRequest><ins:patientId>P001</ins:patientId></ins:consulterHistoriqueRequest>\n   </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 - SOAP via la gateway (admin)",
+      "item": [
+        {
+          "name": "verifierDroitsCNAM P001 (couvert)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"taux 80\", () => pm.expect(pm.response.text()).to.include(\"<ns2:tauxRemboursement>80</ns2:tauxRemboursement>\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/ws",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "ws"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:ins=\"http://healthcare.com/soap/insurance\">\n   <soapenv:Header/>\n   <soapenv:Body>\n      <ins:verifierDroitsCNAMRequest>\n         <ins:patientId>P001</ins:patientId>\n         <ins:codeVignetteCNAM>CNAM-1001-2026</ins:codeVignetteCNAM>\n         <ins:lettreCleActe>C</ins:lettreCleActe>\n      </ins:verifierDroitsCNAMRequest>\n   </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "verifierDroitsCNAM P003 (non couvert)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"NON_COUVERT\", () => pm.expect(pm.response.text()).to.include(\"NON_COUVERT\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/ws",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "ws"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:ins=\"http://healthcare.com/soap/insurance\">\n   <soapenv:Header/>\n   <soapenv:Body>\n      <ins:verifierDroitsCNAMRequest>\n         <ins:patientId>P003</ins:patientId>\n         <ins:codeVignetteCNAM>CNAM-1003-2024</ins:codeVignetteCNAM>\n         <ins:lettreCleActe>C</ins:lettreCleActe>\n      </ins:verifierDroitsCNAMRequest>\n   </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SOAP Fault patient inconnu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Fault PATIENT_INCONNU\", () => pm.expect(pm.response.text()).to.include(\"PATIENT_INCONNU\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/ws",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "ws"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:ins=\"http://healthcare.com/soap/insurance\">\n   <soapenv:Header/>\n   <soapenv:Body>\n      <ins:consulterDossierPatientRequest>\n         <ins:patientId>P999</ins:patientId>\n      </ins:consulterDossierPatientRequest>\n   </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SOAP Fault XSD",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 500\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"faultcode Client\", () => pm.expect(pm.response.text()).to.include(\"Client\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/ws",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "ws"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:ins=\"http://healthcare.com/soap/insurance\">\n   <soapenv:Header/>\n   <soapenv:Body>\n      <ins:verifierDroitsCNAMRequest>\n         <ins:patientId>PATIENT-1</ins:patientId>\n         <ins:codeVignetteCNAM>XYZ</ins:codeVignetteCNAM>\n         <ins:lettreCleActe>C</ins:lettreCleActe>\n      </ins:verifierDroitsCNAMRequest>\n   </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 - SC-02 / SC-03 workflow d'urgence",
+      "item": [
+        {
+          "name": "SC-05 constantes normales P004 (0 alerte)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"aucune fausse alerte\", () => pm.expect(pm.response.json().alertes.length).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/telemetrie/simulation",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "telemetrie",
+                "simulation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"P004\",\n  \"scenario\": \"NORMAL\",\n  \"nombre\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SC-06 données invalides",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"4 mesures rejetées\", () => pm.expect(pm.response.json().mesuresRejetees).to.eql(4));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/telemetrie/simulation",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "telemetrie",
+                "simulation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"P001\",\n  \"scenario\": \"INVALIDE\",\n  \"nombre\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SC-02 alerte critique P001 (gRPC)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const a = pm.response.json().alertes;",
+                  "pm.test(\"alerte CRITIQUE\", () => pm.expect(a[0].priorite).to.eql(\"CRITIQUE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/telemetrie/simulation",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "telemetrie",
+                "simulation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"P001\",\n  \"scenario\": \"CRITIQUE\",\n  \"nombre\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SC-03 alerte critique P003 non couvert",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// laisse le temps à l'orchestrateur de traiter l'alerte précédente",
+                  "setTimeout(() => {}, 500);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/telemetrie/simulation",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "telemetrie",
+                "simulation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"P003\",\n  \"scenario\": \"CRITIQUE\",\n  \"nombre\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Workflows (attendre ~3 s avant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const w = pm.response.json();",
+                  "pm.test(\"workflow P001 avec 6 étapes\", () => pm.expect(w.find(x => x.alerte.patientId === \"P001\").etapes.length).to.eql(6));",
+                  "pm.test(\"P003 NON_COUVERT mais intervention\", () => { const p = w.find(x => x.alerte.patientId === \"P003\"); pm.expect(p.statutAdministratif).to.eql(\"NON_COUVERT\"); pm.expect(p.interventionId).to.be.a(\"string\"); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 3000);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/orchestrateur/workflows",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "orchestrateur",
+                "workflows"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GraphQL : dossier consolidé P003",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data.patientDashboard;",
+                  "pm.test(\"couverture NON_COUVERT (SOAP)\", () => pm.expect(d.couverture.statut).to.eql(\"NON_COUVERT\"));",
+                  "pm.test(\"constantes reçues (gRPC)\", () => pm.expect(d.dernieresConstantes.frequenceCardiaque).to.be.above(120));",
+                  "pm.test(\"fiche publiée (orchestrateur)\", () => pm.expect(d.interventions.length).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/graphql",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query($id: ID!) { patientDashboard(patientId: $id) { nomComplet niveauRisque couverture { statut } dernieresConstantes { frequenceCardiaque } interventions { statutAdministratif statutPriseEnCharge } } }\",\n  \"variables\": {\n    \"id\": \"P003\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GraphQL : indicateurs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/graphql",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "graphql"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"{ indicateurs { patientsSuivis interventionsTotal interventionsNonCouvertes alertesCritiquesRecentes } }\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Santé de l'écosystème",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"4 services UP\", () => pm.expect(Object.values(pm.response.json().services)).to.eql([\"UP\",\"UP\",\"UP\",\"UP\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMedecin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway}}/api/orchestrateur/sante",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "orchestrateur",
+                "sante"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

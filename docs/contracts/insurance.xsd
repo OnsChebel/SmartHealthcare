@@ -1,16 +1,116 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Contrat SOAP du service "Dossier Patient & Assurance CNAM" (approche Contract-First).
+  Ce XSD est la SOURCE DE VERITE :
+   - le fournisseur (soap-insurance-service) génère ses classes JAXB et son WSDL à partir de lui ;
+   - les consommateurs (orchestrator-service, graphql-dashboard-service) génèrent leurs classes client à partir de lui.
+  Convention Spring-WS : *Request / *Response / *Fault deviennent automatiquement des messages WSDL.
+  Données 100 % fictives (projet pédagogique).
+-->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
            targetNamespace="http://healthcare.com/soap/insurance"
            xmlns:tns="http://healthcare.com/soap/insurance"
            elementFormDefault="qualified">
 
-    <!-- Droits à la couverture -->
+    <!-- ===================== Types simples (règles de validation) ===================== -->
+
+    <xs:simpleType name="PatientId">
+        <xs:annotation><xs:documentation>Identifiant unique patient partagé par tous les services (ex : P001).</xs:documentation></xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:pattern value="P[0-9]{3}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CodeVignetteCNAM">
+        <xs:annotation><xs:documentation>Code vignette CNAM fictif : CNAM-NNNN-AAAA (ex : CNAM-1001-2026).</xs:documentation></xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:pattern value="CNAM-[0-9]{4}-[0-9]{4}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="LettreCleActe">
+        <xs:annotation><xs:documentation>Cotation des actes en lettres-clés (C consultation, CS consultation spécialiste, V visite, K acte technique, KC chirurgie, Z radiologie, B biologie, AMI acte infirmier).</xs:documentation></xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="C"/>
+            <xs:enumeration value="CS"/>
+            <xs:enumeration value="V"/>
+            <xs:enumeration value="K"/>
+            <xs:enumeration value="KC"/>
+            <xs:enumeration value="Z"/>
+            <xs:enumeration value="B"/>
+            <xs:enumeration value="AMI"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Regime">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="FILIERE_PUBLIQUE"/>
+            <xs:enumeration value="FILIERE_PRIVEE"/>
+            <xs:enumeration value="SYSTEME_REMBOURSEMENT"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="StatutCouverture">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="COUVERT"/>
+            <xs:enumeration value="NON_COUVERT"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Montant">
+        <xs:annotation><xs:documentation>Montant en dinars tunisiens (TND), 3 décimales maximum.</xs:documentation></xs:annotation>
+        <xs:restriction base="xs:decimal">
+            <xs:minExclusive value="0"/>
+            <xs:maxInclusive value="100000"/>
+            <xs:fractionDigits value="3"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- ===================== Types complexes ===================== -->
+
+    <xs:complexType name="DossierPatient">
+        <xs:sequence>
+            <xs:element name="patientId" type="tns:PatientId"/>
+            <xs:element name="nom" type="xs:string"/>
+            <xs:element name="prenom" type="xs:string"/>
+            <xs:element name="dateNaissance" type="xs:date"/>
+            <xs:element name="groupeSanguin" type="xs:string"/>
+            <xs:element name="allergies" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="antecedents" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="codeVignetteCNAM" type="tns:CodeVignetteCNAM"/>
+            <xs:element name="regime" type="tns:Regime"/>
+            <xs:element name="dateFinValidite" type="xs:date"/>
+            <xs:element name="statutCouverture" type="tns:StatutCouverture"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="FeuilleSoinCertifiee">
+        <xs:sequence>
+            <xs:element name="numeroFeuille" type="xs:string"/>
+            <xs:element name="lettreCleActe" type="tns:LettreCleActe"/>
+            <xs:element name="montant" type="xs:decimal"/>
+            <xs:element name="partRemboursee" type="xs:decimal"/>
+            <xs:element name="dateActe" type="xs:date"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="ServiceFaultType">
+        <xs:annotation><xs:documentation>Détail métier renvoyé dans le SOAP Fault (soap:Fault/detail).</xs:documentation></xs:annotation>
+        <xs:sequence>
+            <xs:element name="code" type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+            <xs:element name="horodatage" type="xs:dateTime"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- ===================== Opération 1 : verifierDroitsCNAM ===================== -->
+
     <xs:element name="verifierDroitsCNAMRequest">
         <xs:complexType>
             <xs:sequence>
-                <xs:element name="patientId" type="xs:string"/>
-                <xs:element name="codeVignetteCNAM" type="xs:string"/>
-                <xs:element name="codeActe" type="xs:string"/>
+                <xs:element name="patientId" type="tns:PatientId"/>
+                <xs:element name="codeVignetteCNAM" type="tns:CodeVignetteCNAM"/>
+                <xs:element name="lettreCleActe" type="tns:LettreCleActe"/>
             </xs:sequence>
         </xs:complexType>
     </xs:element>
@@ -19,21 +119,25 @@
         <xs:complexType>
             <xs:sequence>
                 <xs:element name="estEligible" type="xs:boolean"/>
-                <xs:element name="tauxRemboursement" type="xs:int"/> <!-- 80 ou 50 -->
-                <xs:element name="regime" type="xs:string"/>
+                <xs:element name="statutCouverture" type="tns:StatutCouverture"/>
+                <xs:element name="tauxRemboursement" type="xs:int"/> <!-- 80, 50 ou 0 -->
+                <xs:element name="regime" type="tns:Regime"/>
                 <xs:element name="message" type="xs:string"/>
             </xs:sequence>
         </xs:complexType>
     </xs:element>
 
-    <!-- Acte médical et feuille de soin -->
+    <xs:element name="verifierDroitsCNAMFault" type="tns:ServiceFaultType"/>
+
+    <!-- ===================== Opération 2 : emettreFeuilleDeSoins ===================== -->
+
     <xs:element name="emettreFeuilleDeSoinsRequest">
         <xs:complexType>
             <xs:sequence>
-                <xs:element name="patientId" type="xs:string"/>
-                <xs:element name="codeVignetteCNAM" type="xs:string"/>
-                <xs:element name="lettreCleActe" type="xs:string"/> <!-- Ex: C, CS, K -->
-                <xs:element name="montantTotal" type="xs:double"/>
+                <xs:element name="patientId" type="tns:PatientId"/>
+                <xs:element name="codeVignetteCNAM" type="tns:CodeVignetteCNAM"/>
+                <xs:element name="lettreCleActe" type="tns:LettreCleActe"/>
+                <xs:element name="montantTotal" type="tns:Montant"/>
             </xs:sequence>
         </xs:complexType>
     </xs:element>
@@ -42,17 +146,21 @@
         <xs:complexType>
             <xs:sequence>
                 <xs:element name="numeroFeuilleCertifiee" type="xs:string"/>
-                <xs:element name="partRemboursee" type="xs:double"/>
-                <xs:element name="statutValidation" type="xs:string"/>
+                <xs:element name="partRemboursee" type="xs:decimal"/>
+                <xs:element name="tauxApplique" type="xs:int"/>
+                <xs:element name="statutValidation" type="xs:string"/> <!-- CERTIFIEE_CNAM | NON_PRISE_EN_CHARGE -->
             </xs:sequence>
         </xs:complexType>
     </xs:element>
 
-    <!-- Historique médical -->
+    <xs:element name="emettreFeuilleDeSoinsFault" type="tns:ServiceFaultType"/>
+
+    <!-- ===================== Opération 3 : consulterHistorique ===================== -->
+
     <xs:element name="consulterHistoriqueRequest">
         <xs:complexType>
             <xs:sequence>
-                <xs:element name="patientId" type="xs:string"/>
+                <xs:element name="patientId" type="tns:PatientId"/>
             </xs:sequence>
         </xs:complexType>
     </xs:element>
@@ -65,13 +173,16 @@
         </xs:complexType>
     </xs:element>
 
-    <!-- Garanties prise en charge -->
+    <xs:element name="consulterHistoriqueFault" type="tns:ServiceFaultType"/>
+
+    <!-- ===================== Opération 4 : comparerGaranties ===================== -->
+
     <xs:element name="comparerGarantiesRequest">
         <xs:complexType>
             <xs:sequence>
-                <xs:element name="regimeA" type="xs:string"/>
-                <xs:element name="regimeB" type="xs:string"/>
-                <xs:element name="lettreCleActe" type="xs:string"/>
+                <xs:element name="regimeA" type="tns:Regime"/>
+                <xs:element name="regimeB" type="tns:Regime"/>
+                <xs:element name="lettreCleActe" type="tns:LettreCleActe"/>
             </xs:sequence>
         </xs:complexType>
     </xs:element>
@@ -86,13 +197,24 @@
         </xs:complexType>
     </xs:element>
 
-    <xs:complexType name="FeuilleSoinCertifiee">
-        <xs:sequence>
-            <xs:element name="numeroFeuille" type="xs:string"/>
-            <xs:element name="lettreCleActe" type="xs:string"/>
-            <xs:element name="montant" type="xs:double"/>
-            <xs:element name="dateActe" type="xs:string"/>
-        </xs:sequence>
-    </xs:complexType>
+    <!-- ===================== Opération 5 : consulterDossierPatient ===================== -->
+
+    <xs:element name="consulterDossierPatientRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="patientId" type="tns:PatientId"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="consulterDossierPatientResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="dossier" type="tns:DossierPatient"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="consulterDossierPatientFault" type="tns:ServiceFaultType"/>
 
 </xs:schema>

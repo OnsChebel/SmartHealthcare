@@ -1,0 +1,3 @@
+<ins:consulterHistoriqueRequest xmlns:ins="http://healthcare.com/soap/insurance">
+    <ins:patientId>P001</ins:patientId>
+</ins:consulterHistoriqueRequest>

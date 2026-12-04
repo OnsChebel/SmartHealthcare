@@ -1,17 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  POM "agrégateur" : permet de construire / tester TOUS les microservices en une commande
+  depuis la racine :   ./mvnw clean verify     (Windows : mvnw.cmd clean verify)
+  Chaque module reste indépendant (son propre parent Spring Boot, son propre Dockerfile).
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>tn.enicarthage</groupId>
+    <groupId>com.healthcare</groupId>
     <artifactId>smart-healthcare</artifactId>
-    <version>1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>Smart Healthcare - plateforme SOC</name>
 
-    <properties>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
-
+    <modules>
+        <module>soap-insurance-service</module>
+        <module>rest-patient-service</module>
+        <module>telemetry-grpc-service</module>
+        <module>iot-sensor-simulator</module>
+        <module>graphql-dashboard-service</module>
+        <module>orchestrator-service</module>
+        <module>api-gateway</module>
+    </modules>
 </project>
