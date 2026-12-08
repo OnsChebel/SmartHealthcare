@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { dateFr, graphql, type GraphQlReponse } from '../api'
+import { champIndisponible, couverture, dateFinValidite, humaniser, priorite, priseEnCharge, risque, typeAlerte, typesAlerte } from '../libelles'
+import { useTechnique } from '../technique'
 
 type Fiche = { id: string; typeAlerte: string; priorite: string; statutAdministratif: string; statutPriseEnCharge: string; interventionId: string | null; horodatage: string; workflowId: string | null }
 type Dossier = {
@@ -39,6 +41,7 @@ const REQUETE_DOSSIER = `query Dossier($id: ID!) {
 }`
 
 export default function Dashboard() {
+  const technique = useTechnique()
   const [service, setService] = useState('')
   const [niveau, setNiveau] = useState('')
   const [liste, setListe] = useState<Dossier[]>([])
@@ -90,13 +93,18 @@ export default function Dashboard() {
   return (
     <div className="page">
       <div className="titre-page">
-        <h1>Tableau de bord médical</h1>
-        <span className="badge proto-graphql">GraphQL · 1 requête = REST + SOAP + gRPC</span>
-        <button className="secondaire" onClick={() => setVoirRequete(!voirRequete)}>
-          {voirRequete ? 'Masquer' : 'Voir'} la requête GraphQL
-        </button>
+        <h1>Suivi des patients</h1>
+        {technique && <span className="badge proto-graphql">GraphQL · 1 requête = REST + SOAP + gRPC</span>}
+        {technique && (
+          <button className="secondaire" onClick={() => setVoirRequete(!voirRequete)}>
+            {voirRequete ? 'Masquer' : 'Voir'} la requête GraphQL
+          </button>
+        )}
       </div>
-      {voirRequete && <pre className="code">{REQUETE_DOSSIER}</pre>}
+      <p className="discret">
+        Vue d’ensemble du service : constantes en direct, couverture sociale, traitement, alertes et interventions d’urgence de chaque patient.
+      </p>
+      {technique && voirRequete && <pre className="code">{REQUETE_DOSSIER}</pre>}
 
       {indicateurs && (
         <div className="kpis">
@@ -110,10 +118,12 @@ export default function Dashboard() {
 
       {erreurs && erreurs.length > 0 && (
         <div className="avertissement">
-          <strong>Réponse partielle :</strong>
+          <strong>{technique ? 'Réponse partielle :' : 'Informations momentanément indisponibles :'}</strong>
           {erreurs.map((e, i) => (
             <div key={i}>
-              {e.path ? `[${e.path.join('.')}] ` : ''}{e.message}
+              {technique
+                ? `${e.path ? `[${e.path.join('.')}] ` : ''}${e.message}`
+                : `${champIndisponible(e.path)[0].toUpperCase()}${champIndisponible(e.path).slice(1)} ne peut pas être affiché pour le moment. Le reste du dossier reste consultable.`}
             </div>
           ))}
         </div>
@@ -128,8 +138,8 @@ export default function Dashboard() {
               {['Cardiologie', 'Endocrinologie', 'Pneumologie'].map((s) => <option key={s}>{s}</option>)}
             </select>
             <select value={niveau} onChange={(e) => setNiveau(e.target.value)}>
-              <option value="">Tous risques</option>
-              {['FAIBLE', 'MODERE', 'ELEVE', 'CRITIQUE'].map((n) => <option key={n}>{n}</option>)}
+              <option value="">Tous les niveaux de risque</option>
+              {['FAIBLE', 'MODERE', 'ELEVE', 'CRITIQUE'].map((n) => <option key={n} value={n}>{risque(n)}</option>)}
             </select>
           </div>
           {liste.map((p) => (
@@ -138,7 +148,7 @@ export default function Dashboard() {
                 <strong>{p.nomComplet ?? p.patientId}</strong>
                 <small>{p.serviceHospitalier} · {p.pathologie}</small>
               </div>
-              <span className={`pastille risque-${p.niveauRisque.toLowerCase()}`}>{p.niveauRisque}</span>
+              <span className={`pastille risque-${p.niveauRisque.toLowerCase()}`}>{technique ? p.niveauRisque : risque(p.niveauRisque)}</span>
             </button>
           ))}
         </section>
@@ -147,66 +157,66 @@ export default function Dashboard() {
           <section className="carte">
             <div className="titre-section">
               <h2>{dossier.nomComplet ?? dossier.patientId} <small>({dossier.patientId})</small></h2>
-              <span className={`pastille risque-${dossier.niveauRisque.toLowerCase()}`}>Risque {dossier.niveauRisque}</span>
+              <span className={`pastille risque-${dossier.niveauRisque.toLowerCase()}`}>Risque {technique ? dossier.niveauRisque : risque(dossier.niveauRisque).toLowerCase()}</span>
             </div>
             <p className="discret">{dossier.serviceHospitalier} · {dossier.pathologie} · référent {dossier.medecinReferent}</p>
 
-            <h3>Dernières constantes <span className="badge proto-grpc">gRPC</span></h3>
+            <h3>Dernières constantes {technique && <span className="badge proto-grpc">gRPC</span>}</h3>
             {c ? (
               <div className="constantes">
                 <div><span>{c.frequenceCardiaque}</span>bpm</div>
-                <div><span>{c.saturationOxygene}%</span>SpO2</div>
+                <div><span>{c.saturationOxygene}%</span>{technique ? 'SpO2' : 'oxygène (SpO2)'}</div>
                 <div><span>{c.temperature.toFixed(1)}°</span>temp.</div>
-                <div><span>{c.tensionSystolique}</span>PAS mmHg</div>
-                <div><span>{c.frequenceRespiratoire}</span>FR /min</div>
+                <div><span>{c.tensionSystolique}</span>{technique ? 'PAS mmHg' : 'tension (mmHg)'}</div>
+                <div><span>{c.frequenceRespiratoire}</span>{technique ? 'FR /min' : 'respirations /min'}</div>
                 <div><span>{c.chuteDetectee ? 'OUI' : 'non'}</span>chute</div>
               </div>
             ) : (
-              <p className="discret">Aucune mesure reçue (lancez une simulation dans « Télémétrie & alertes »).</p>
+              <p className="discret">Aucune mesure reçue pour ce patient (lancez une simulation dans « Surveillance et alertes »).</p>
             )}
 
             <div className="grille">
               <div>
-                <h3>Couverture <span className="badge proto-soap">SOAP</span></h3>
+                <h3>Couverture sociale {technique && <span className="badge proto-soap">SOAP</span>}</h3>
                 {dossier.couverture ? (
                   <dl>
-                    <dt>Statut</dt><dd><span className={`pastille ${dossier.couverture.statut === 'COUVERT' ? 'vert' : 'rouge'}`}>{dossier.couverture.statut}</span></dd>
-                    <dt>Régime</dt><dd>{dossier.couverture.regime ?? '—'}</dd>
-                    <dt>Validité</dt><dd>{dossier.couverture.dateFinValidite ?? '—'}</dd>
-                    <dt>Groupe</dt><dd>{dossier.couverture.groupeSanguin ?? '—'}</dd>
+                    <dt>Statut</dt><dd><span className={`pastille ${dossier.couverture.statut === 'COUVERT' ? 'vert' : 'rouge'}`}>{technique ? dossier.couverture.statut : couverture(dossier.couverture.statut)}</span></dd>
+                    <dt>Régime</dt><dd>{technique ? dossier.couverture.regime ?? '—' : humaniser(dossier.couverture.regime)}</dd>
+                    <dt>Droits valables jusqu’au</dt><dd>{dateFinValidite(dossier.couverture.dateFinValidite)}</dd>
+                    <dt>Groupe sanguin</dt><dd>{dossier.couverture.groupeSanguin ?? '—'}</dd>
                     <dt>Allergies</dt><dd>{dossier.couverture.allergies.join(', ') || 'aucune'}</dd>
                   </dl>
                 ) : <p className="discret">Indisponible</p>}
               </div>
               <div>
-                <h3>Traitement en cours <span className="badge proto-rest">REST</span></h3>
+                <h3>Traitement en cours {technique && <span className="badge proto-rest">REST</span>}</h3>
                 {dossier.traitementEnCours ? (
                   <ul>{dossier.traitementEnCours.map((t) => <li key={t}>{t}</li>)}</ul>
                 ) : <p className="discret">Indisponible</p>}
               </div>
             </div>
 
-            <h3>Alertes récentes <span className="badge proto-grpc">gRPC</span></h3>
+            <h3>Alertes récentes {technique && <span className="badge proto-grpc">gRPC</span>}</h3>
             {(dossier.alertesRecentes ?? []).length === 0 && <p className="discret">Aucune alerte.</p>}
             {(dossier.alertesRecentes ?? []).map((a) => (
               <div key={a.id} className="ligne">
-                <span>{dateFr(a.horodatage)} · {a.types.join(', ')} · score {a.scoreRisque}</span>
-                <span className={`pastille prio-${a.priorite.toLowerCase()}`}>{a.priorite}</span>
+                <span>{dateFr(a.horodatage)} · {technique ? a.types.join(', ') : typesAlerte(a.types)} · {technique ? 'score' : 'indice de gravité'} {a.scoreRisque}</span>
+                <span className={`pastille prio-${a.priorite.toLowerCase()}`}>{technique ? a.priorite : priorite(a.priorite)}</span>
               </div>
             ))}
 
-            <h3>Fiches d'intervention d'urgence <span className="badge proto-orchestration">Orchestrateur</span></h3>
-            {dossier.interventions.length === 0 && <p className="discret">Aucune intervention.</p>}
+            <h3>{technique ? 'Fiches d’intervention d’urgence' : 'Interventions d’urgence'} {technique && <span className="badge proto-orchestration">Orchestrateur</span>}</h3>
+            {dossier.interventions.length === 0 && <p className="discret">Aucune intervention d’urgence.</p>}
             {dossier.interventions.map((f) => (
               <div key={f.id} className="ligne">
                 <div>
-                  <strong>{f.typeAlerte}</strong> · {dateFr(f.horodatage)}
-                  <div className="discret">{f.id} · intervention {f.interventionId ?? 'non déclenchée'} · {f.workflowId}</div>
+                  <strong>{technique ? f.typeAlerte : typeAlerte(f.typeAlerte)}</strong> · {dateFr(f.horodatage)}
+                  {technique && <div className="discret">{f.id} · intervention {f.interventionId ?? 'non déclenchée'} · {f.workflowId}</div>}
                 </div>
                 <div className="actions">
-                  <span className={`pastille prio-${f.priorite.toLowerCase()}`}>{f.priorite}</span>
-                  <span className={`pastille ${f.statutAdministratif === 'COUVERT' ? 'vert' : f.statutAdministratif === 'NON_COUVERT' ? 'rouge' : 'gris'}`}>{f.statutAdministratif}</span>
-                  <span className="pastille bleu">{f.statutPriseEnCharge}</span>
+                  <span className={`pastille prio-${f.priorite.toLowerCase()}`}>{technique ? f.priorite : priorite(f.priorite)}</span>
+                  <span className={`pastille ${f.statutAdministratif === 'COUVERT' ? 'vert' : f.statutAdministratif === 'NON_COUVERT' ? 'rouge' : 'gris'}`}>{technique ? f.statutAdministratif : couverture(f.statutAdministratif)}</span>
+                  <span className="pastille bleu">{technique ? f.statutPriseEnCharge : priseEnCharge(f.statutPriseEnCharge)}</span>
                 </div>
               </div>
             ))}

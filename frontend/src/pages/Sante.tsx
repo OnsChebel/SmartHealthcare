@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, dateFr } from '../api'
+import { etatConnexion, service } from '../libelles'
+import { useTechnique } from '../technique'
 
 type Disjoncteur = { service: string; etat: 'FERME' | 'OUVERT' | 'SEMI_OUVERT'; echecsConsecutifs: number; ouvertJusqua: string | null; derniereErreur: string | null }
 type Sante = {
@@ -11,6 +13,7 @@ type Sante = {
 }
 
 export default function SantePage() {
+  const technique = useTechnique()
   const [sante, setSante] = useState<Sante | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
 
@@ -19,9 +22,9 @@ export default function SantePage() {
       setSante(await api<Sante>('/api/orchestrateur/sante'))
       setErreur(null)
     } catch (e) {
-      setErreur(`Orchestrateur injoignable : ${(e as Error).message}`)
+      setErreur(technique ? `Orchestrateur injoignable : ${(e as Error).message}` : 'Impossible de vérifier la disponibilité des services pour le moment. Nouvelle tentative automatique.')
     }
-  }, [])
+  }, [technique])
 
   useEffect(() => {
     charger()
@@ -29,48 +32,72 @@ export default function SantePage() {
     return () => clearInterval(t)
   }, [charger])
 
+  const toutVa = sante ? Object.values(sante.services).every((e) => e === 'UP') : true
+
   return (
     <div className="page">
       <div className="titre-page">
-        <h1>État des services</h1>
-        <span className="badge proto-résilience">timeout · retry · circuit breaker</span>
+        <h1>Disponibilité des services</h1>
+        {technique && <span className="badge proto-résilience">timeout · retry · circuit breaker</span>}
       </div>
       <p className="discret">
-        Pour la démonstration : <code>docker compose stop soap-insurance-service</code> puis déclenchez une alerte. Le workflow
-        continue en mode dégradé et le disjoncteur SOAP s'ouvre après 3 échecs.
+        Cette page indique si les services de l’hôpital répondent. Si l’un d’eux est indisponible (par exemple l’assurance maladie),
+        <strong> les urgences continuent d’être prises en charge</strong> : seule la vérification des droits et la facturation sont reportées.
       </p>
+      {technique && (
+        <p className="discret">
+          Démonstration : <code>docker compose stop soap-insurance-service</code> puis déclenchez une alerte. Le workflow continue en
+          mode dégradé et le disjoncteur SOAP s’ouvre après 3 échecs.
+        </p>
+      )}
       {erreur && <p className="erreur">{erreur}</p>}
       {sante && (
         <>
+          <div className={toutVa ? 'bandeau bandeau-ok' : 'bandeau bandeau-alerte'}>
+            {toutVa
+              ? 'Tous les services répondent normalement.'
+              : 'Un service est indisponible. Les urgences restent prises en charge, certaines vérifications sont reportées.'}
+          </div>
           <div className="kpis">
             {Object.entries(sante.services).map(([nom, etat]) => (
               <div key={nom} className={`kpi ${etat === 'UP' ? 'kpi-ok' : 'kpi-ko'}`}>
-                <span>{etat}</span>service {nom}
+                <span>{etat === 'UP' ? 'Opérationnel' : 'Indisponible'}</span>
+                {service(nom)}
               </div>
             ))}
           </div>
           <section className="carte">
-            <h2>Disjoncteurs (circuit breakers) de l'orchestrateur</h2>
+            <h2>{technique ? 'Disjoncteurs (circuit breakers) de l’orchestrateur' : 'Connexions entre les services'}</h2>
             {sante.disjoncteurs.map((d) => (
               <div key={d.service} className="ligne">
                 <div>
-                  <strong>{d.service}</strong> · {d.echecsConsecutifs} échec(s) consécutif(s)
-                  {d.derniereErreur && <div className="discret">{d.derniereErreur}</div>}
+                  <strong>{service(d.service)}</strong>
+                  {d.echecsConsecutifs > 0 && (
+                    <span className="discret"> · {d.echecsConsecutifs} tentative(s) échouée(s) d’affilée</span>
+                  )}
+                  {technique && d.derniereErreur && <div className="discret">{d.derniereErreur}</div>}
                 </div>
                 <span className={`pastille ${d.etat === 'FERME' ? 'vert' : d.etat === 'OUVERT' ? 'rouge' : 'orange'}`}>
-                  {d.etat}{d.ouvertJusqua ? ` jusqu'à ${dateFr(d.ouvertJusqua)}` : ''}
+                  {technique
+                    ? `${d.etat}${d.ouvertJusqua ? ` jusqu'à ${dateFr(d.ouvertJusqua)}` : ''}`
+                    : etatConnexion(d.etat, d.ouvertJusqua, dateFr)}
                 </span>
               </div>
             ))}
           </section>
           <section className="carte">
-            <h2>Abonnement gRPC aux alertes</h2>
+            <h2>{technique ? 'Abonnement gRPC aux alertes' : 'Réception des alertes en direct'}</h2>
             <dl>
-              <dt>Abonné</dt><dd>{sante.abonnementAlertesGrpc.abonne ? 'oui' : 'non (reconnexion automatique toutes les 5 s)'}</dd>
-              <dt>État du canal</dt><dd>{sante.abonnementAlertesGrpc.etatCanal}</dd>
-              <dt>Dernière alerte</dt><dd>{dateFr(sante.abonnementAlertesGrpc.derniereAlerteRecue)}</dd>
-              <dt>Alertes en file</dt><dd>{sante.alertesEnAttente}</dd>
-              <dt>Workflows exécutés</dt><dd>{sante.workflowsExecutes}</dd>
+              <dt>{technique ? 'Abonné' : 'Connexion'}</dt>
+              <dd>
+                {sante.abonnementAlertesGrpc.abonne
+                  ? 'Connecté'
+                  : 'Reconnexion en cours (nouvel essai toutes les 5 secondes)'}
+              </dd>
+              {technique && <><dt>État du canal</dt><dd>{sante.abonnementAlertesGrpc.etatCanal}</dd></>}
+              <dt>Dernière alerte reçue</dt><dd>{dateFr(sante.abonnementAlertesGrpc.derniereAlerteRecue)}</dd>
+              <dt>Alertes en attente</dt><dd>{sante.alertesEnAttente}</dd>
+              <dt>Urgences traitées</dt><dd>{sante.workflowsExecutes}</dd>
             </dl>
           </section>
         </>

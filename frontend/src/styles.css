@@ -127,3 +127,10 @@ textarea.code { resize: vertical; }
 .aide { font-size: 0.8rem; color: var(--gris); margin: 0.5rem 0 0; }
 .comptes { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .comptes button { font-size: 0.8rem; padding: 0.35rem 0.6rem; }
+
+.bandeau { padding: 0.7rem 1rem; border-radius: 8px; font-weight: 600; }
+.bandeau-ok { background: #e3f2e8; color: var(--vert); }
+.bandeau-alerte { background: #fdf0dc; color: #7a4a00; }
+footer { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.bascule { flex-direction: row; align-items: center; gap: 0.4rem; font-size: 0.75rem; cursor: pointer; }
+.bascule input { padding: 0; }

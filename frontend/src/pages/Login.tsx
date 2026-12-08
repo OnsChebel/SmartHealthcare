@@ -3,7 +3,7 @@ import { login, type Session } from '../api'
 
 const COMPTES = [
   { u: 'sami', p: 'patient123', libelle: 'Patient (P001)' },
-  { u: 'dr.benali', p: 'medecin123', libelle: 'Médecin' },
+  { u: 'dr.benali', p: 'medecin123', libelle: 'Médecin (Dr Ben Ali)' },
   { u: 'admin', p: 'admin123', libelle: 'Administrateur' },
 ]
 
@@ -33,7 +33,7 @@ export default function Login({ onConnecte }: { onConnecte: (s: Session) => void
           <span className="logo">✚</span>
           <div>
             <strong>Smart Healthcare</strong>
-            <small>Plateforme de services interopérables</small>
+            <small>Suivi connecté des patients et prise en charge des urgences</small>
           </div>
         </div>
         <label>

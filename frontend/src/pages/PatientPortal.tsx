@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, dateFr, type Session } from '../api'
+import { humaniser, messageUtilisateur } from '../libelles'
+import { useTechnique } from '../technique'
 
 type Patient = { patientId: string; nom: string; prenom: string; telephone: string; email: string; adresse: string; codeVignetteCNAM: string }
 type Creneau = { id: string; medecin: string; specialite: string; dateHeure: string; disponible: boolean }
@@ -9,6 +11,7 @@ type Ordonnance = { id: string; dateEmission: string; medecinPrescripteur: strin
 const SPECIALITES = ['', 'Cardiologie', 'Médecine Générale', 'Pneumologie']
 
 export default function PatientPortal({ session }: { session: Session }) {
+  const technique = useTechnique()
   const [patientId, setPatientId] = useState(session.patientId ?? 'P001')
   const [profil, setProfil] = useState<Patient | null>(null)
   const [edition, setEdition] = useState<Patient | null>(null)
@@ -32,9 +35,9 @@ export default function PatientPortal({ session }: { session: Session }) {
       setRdvs(r)
       setOrdonnances(o)
     } catch (e) {
-      setMessage({ ok: false, texte: (e as Error).message })
+      setMessage({ ok: false, texte: technique ? (e as Error).message : messageUtilisateur(e) })
     }
-  }, [patientId, specialite])
+  }, [patientId, specialite, technique])
 
   useEffect(() => {
     charger()
@@ -47,33 +50,33 @@ export default function PatientPortal({ session }: { session: Session }) {
       setDeplacement(null)
       await charger()
     } catch (e) {
-      setMessage({ ok: false, texte: (e as Error).message })
+      setMessage({ ok: false, texte: technique ? (e as Error).message : messageUtilisateur(e) })
     }
   }
 
   const reserver = (c: Creneau) =>
     action(api('/api/rest/rendez-vous', { method: 'POST', body: JSON.stringify({ patientId, creneauId: c.id, motif: 'Consultation' }) }),
-      `Rendez-vous réservé avec ${c.medecin} (POST → 201 Created)`)
+      technique ? `Rendez-vous réservé avec ${c.medecin} (POST → 201 Created)` : `Rendez-vous confirmé avec ${c.medecin}.`)
 
   const deplacer = (rdvId: string, c: Creneau) =>
     action(api(`/api/rest/rendez-vous/${rdvId}`, { method: 'PUT', body: JSON.stringify({ creneauId: c.id }) }),
-      'Rendez-vous déplacé (PUT → 200, statut MODIFIE)')
+      technique ? 'Rendez-vous déplacé (PUT → 200, statut MODIFIE)' : 'Rendez-vous déplacé.')
 
   const annuler = (rdvId: string) =>
-    action(api(`/api/rest/rendez-vous/${rdvId}`, { method: 'DELETE' }), 'Rendez-vous annulé (DELETE → 204, créneau libéré)')
+    action(api(`/api/rest/rendez-vous/${rdvId}`, { method: 'DELETE' }), technique ? 'Rendez-vous annulé (DELETE → 204, créneau libéré)' : 'Rendez-vous annulé, le créneau est de nouveau disponible.')
 
   const enregistrerProfil = () =>
     edition &&
     action(api(`/api/rest/patients/${patientId}`, {
       method: 'PUT',
       body: JSON.stringify({ telephone: edition.telephone, email: edition.email, adresse: edition.adresse }),
-    }).then(() => setEdition(null)), 'Coordonnées mises à jour (PUT)')
+    }).then(() => setEdition(null)), technique ? 'Coordonnées mises à jour (PUT)' : 'Coordonnées mises à jour.')
 
   return (
     <div className="page">
       <div className="titre-page">
         <h1>Portail patient</h1>
-        <span className="badge proto-rest">REST · JSON · CRUD</span>
+        {technique && <span className="badge proto-rest">REST · JSON · CRUD</span>}
         {session.role !== 'PATIENT' && (
           <select value={patientId} onChange={(e) => setPatientId(e.target.value)}>
             {['P001', 'P002', 'P003', 'P004'].map((p) => <option key={p}>{p}</option>)}
@@ -134,10 +137,10 @@ export default function PatientPortal({ session }: { session: Session }) {
           <div key={r.id} className="ligne">
             <div>
               <strong>{dateFr(r.dateHeure)}</strong> · {r.medecin} ({r.specialite}) {r.estUrgence && <span className="pastille rouge">urgence</span>}
-              <div className="discret">{r.id} · {r.motif ?? ''}</div>
+              <div className="discret">{technique ? `${r.id} · ` : ''}{r.motif ?? ''}</div>
             </div>
             <div className="actions">
-              <span className={`pastille ${r.statut === 'ANNULE' ? 'gris' : 'vert'}`}>{r.statut}</span>
+              <span className={`pastille ${r.statut === 'ANNULE' ? 'gris' : 'vert'}`}>{technique ? r.statut : ({ CONFIRME: 'Confirmé', MODIFIE: 'Déplacé', ANNULE: 'Annulé' } as Record<string, string>)[r.statut] ?? humaniser(r.statut)}</span>
               {r.statut !== 'ANNULE' && !r.estUrgence && (
                 <>
                   <button className="secondaire" onClick={() => setDeplacement(deplacement === r.id ? null : r.id)}>Déplacer</button>

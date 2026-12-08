@@ -70,18 +70,18 @@ export default function SoapConsole() {
   return (
     <div className="page">
       <div className="titre-page">
-        <h1>Console SOAP (administrateur)</h1>
+        <h1>Assurance maladie : console d’administration</h1>
         <span className="badge proto-soap">SOAP 1.1 · document/literal · XSD</span>
         <a href={`${API_URL}/ws/insurance.wsdl`} target="_blank" rel="noreferrer">Ouvrir le WSDL</a>
       </div>
       <div className="grille">
         <section className="carte">
-          <h2>Requête</h2>
+          <h2>Requête à l’assurance maladie</h2>
           <select value={modele} onChange={(e) => { setModele(e.target.value); setRequete(MODELES[e.target.value]) }}>
             {Object.keys(MODELES).map((m) => <option key={m}>{m}</option>)}
           </select>
           <textarea className="code" rows={16} value={requete} onChange={(e) => setRequete(e.target.value)} />
-          <button onClick={async () => setReponse(await soap(requete))}>Envoyer via la gateway (POST /ws)</button>
+          <button onClick={async () => setReponse(await soap(requete))}>Envoyer la requête</button>
         </section>
         <section className="carte">
           <h2>Réponse {reponse && <span className={`pastille ${reponse.status === 200 ? 'vert' : 'rouge'}`}>HTTP {reponse.status}</span>}</h2>
