@@ -128,3 +128,11 @@ Simulateur : `cd iot-sensor-simulator; .\mvnw.cmd package; java -jar target\iot-
 ├── docker-compose.yml
 └── pom.xml                      POM agrégateur (build de tous les modules)
 ```
+
+## 📄 Présentation du projet (pour l'enseignante)
+
+La présentation PDF du projet se trouve dans le dossier **docs** :
+
+👉 [Smart_Healthcare_Presentation.pdf](docs/Smart_Healthcare_Presentation.pdf)
+
+Elle présente l'architecture (SOAP, REST, GraphQL, gRPC, orchestration, API Gateway, Docker), le workflow d'urgence et les preuves d'exécution.
