@@ -129,10 +129,17 @@ Simulateur : `cd iot-sensor-simulator; .\mvnw.cmd package; java -jar target\iot-
 └── pom.xml                      POM agrégateur (build de tous les modules)
 ```
 
-## 📄 Présentation du projet (pour l'enseignante)
+## 📄 Présentation du projet
 
-La présentation PDF du projet se trouve dans le dossier **docs** :
+[![Présentation PDF](https://img.shields.io/badge/Pr%C3%A9sentation-Ouvrir_le_PDF-DD6682?style=for-the-badge)](docs/Smart_Healthcare_Presentation.pdf)
+![SOAP](https://img.shields.io/badge/SOAP-0B352D?style=flat-square)
+![REST](https://img.shields.io/badge/REST-78C0B5?style=flat-square)
+![GraphQL](https://img.shields.io/badge/GraphQL-DD6682?style=flat-square)
+![gRPC](https://img.shields.io/badge/gRPC-662708?style=flat-square)
+![Docker](https://img.shields.io/badge/Docker-0B352D?style=flat-square)
 
-👉 [Smart_Healthcare_Presentation.pdf](docs/Smart_Healthcare_Presentation.pdf)
+> [!IMPORTANT]
+> La présentation du projet est dans le dossier **docs** : [Smart_Healthcare_Presentation.pdf](docs/Smart_Healthcare_Presentation.pdf)
 
-Elle présente l'architecture (SOAP, REST, GraphQL, gRPC, orchestration, API Gateway, Docker), le workflow d'urgence et les preuves d'exécution.
+> [!NOTE]
+> Elle présente l'architecture (SOAP, REST, GraphQL, gRPC, orchestration, API Gateway, Docker), le workflow d'urgence et les preuves d'exécution.
